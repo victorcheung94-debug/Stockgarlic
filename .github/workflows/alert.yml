@@ -1,0 +1,22 @@
+name: stock-alert
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: stock-alert
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 check.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TEST: ${{ github.event_name == 'workflow_dispatch' }}
+      - run: |
+          git config user.name stock-bot
+          git config user.email stock-bot@users.noreply.github.com
+          git add seen.json
+          git diff --cached --quiet || (git commit -m "update seen" && git push)
