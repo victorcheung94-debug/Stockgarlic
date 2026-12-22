@@ -9,6 +9,7 @@ PAGES = ["card-games/dragonball-super-card-game",
          "latest-and-pre-release/?show=new-release"]
 PRODUCT = re.compile(r"https://(www\.)?firestormgames\.co\.uk/[^/?#]*dragon-?ball[^/?#]*$", re.I)
 HART = "https://gamersathart.co.uk/wp-json/wc/store/v1/products?search=dragon+ball&per_page=100"
+SUMMON = "https://gamesummon.co.uk/wp-json/wc/store/v1/products?search=dragon+ball&per_page=100"
 REPUBLIC = "https://www.tabletoprepublic.com/store-products-sitemap.xml"
 
 def get(url):
@@ -43,9 +44,15 @@ def firestorm():
         raise ValueError("no products found")
     return found
 
-def hart():
+def woo(url):
     return {p["permalink"]: {"name": p["name"], "buyable": p["is_in_stock"] and p["is_purchasable"]}
-            for p in json.loads(get(HART))}
+            for p in json.loads(get(url))}
+
+def hart():
+    return woo(HART)
+
+def summon():
+    return woo(SUMMON)
 
 def republic():
     # New listings only: the sitemap has no stock levels
@@ -67,7 +74,7 @@ def main():
     seen = json.load(open("seen.json")) if existed else {}
     done = seen.setdefault("_sites", ["firestorm"] if existed else [])
     ok = 0
-    for site in (firestorm, hart, republic):
+    for site in (firestorm, hart, republic, summon):
         key = site.__name__
         try:
             found = site()
