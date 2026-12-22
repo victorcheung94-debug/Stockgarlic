@@ -1,4 +1,9 @@
 {
+ "_sites": [
+  "firestorm",
+  "hart",
+  "republic"
+ ],
  "https://firestormgames.co.uk/dragon-ball-super---symbol-pin-badge": {
   "buyable": true,
   "name": "ON SALE \u00a36.99 \u00a32.00 Dragon Ball Super - Symbol Pin Badge 1 in Stock \u2022 24HR Dispatch*"
@@ -250,5 +255,61 @@
  "https://firestormgames.co.uk/dragonball-super-cg---zenkai-series-set-01---dawn-of-the-z-legends---booster-box-": {
   "buyable": false,
   "name": "\u00a3100.80 \u00a385.68 Dragonball Super CG - Zenkai Series Set 01 - Dawn of The Z-Legends - Booster Box 0 in Stock \u2022 Unavailable"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-card-game-dark-invasion-sd03/": {
+  "buyable": true,
+  "name": "Dragon Ball Super Card Game: Dark Invasion SD03"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-card-game-the-guardian-namekians/": {
+  "buyable": true,
+  "name": "Dragon Ball Super Card Game: The Guardian Namekians"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-fusion-world-2nd-anniversary-set/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Fusion World &#8211; 2nd Anniversary Set (Cancellation fees apply)"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-fusion-world-starter-deck-frieza-fs04/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Fusion World Starter Deck &#8211; FRIEZA (FS04)"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-fusion-world-starter-deck-fs02/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Fusion World Starter Deck- VEGETA (FS02)"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-fusion-world-starter-deck-fs06/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Fusion World Starter Deck (FS06)"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-fusion-world-starter-deck-fs07/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Fusion World Starter Deck Vegeta (Mini)(FS07)"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-fusion-world-starter-decks-box-of-6-each-one-unique-fs05/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Fusion World Starter Deck (FS05)"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-official-card-sleeves-illustrations-type-a/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Official Card Sleeves Illustrations &#8211; Son Goku vs Frieza"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-official-card-sleeves-illustrations-type-b/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Official Card Sleeves Illustrations &#8211; Son Goku &amp; Son Gohan"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-official-card-sleeves-illustrations-type-c/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Official Card Sleeves Illustrations &#8211; Son Goku &amp; Krillin &amp; Bulma"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-official-card-sleeves-illustrations-type-d/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Official Card Sleeves Illustrations &#8211; Son Goku &amp; Dragon"
+ },
+ "https://gamersathart.co.uk/product/dragon-ball-super-cg-starter-deck-fusion-world-06-fs08/": {
+  "buyable": true,
+  "name": "Dragon Ball Super CG: Starter Deck &#8211; Fusion World 06 (FS08)"
+ },
+ "https://gamersathart.co.uk/product/fusion-world-ultimate-battle-2026-vol-4/": {
+  "buyable": true,
+  "name": "Dragon Ball FUSION WORLD Ultimate Battle 2026 Vol.4 &#8211; Friday 20th November"
  }
 }
