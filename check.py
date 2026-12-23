@@ -54,6 +54,42 @@ def hart():
 def summon():
     return woo(SUMMON)
 
+def lvlup():
+    found = {}
+    for name in ("dragon-ball-super-sealed-pre-order", "dragon-ball-super-card-game-sealed"):
+        data = json.loads(get(f"https://lvlupgaming.co.uk/collections/{name}/products.json?limit=250"))
+        for p in data["products"]:
+            found["https://lvlupgaming.co.uk/products/" + p["handle"]] = {
+                "name": p["title"], "buyable": any(v["available"] for v in p["variants"])}
+    return found
+
+class Hills(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.url, self.found = None, {}
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            url = urljoin("https://www.hillscards.co.uk/", dict(attrs).get("href") or "")
+            self.url = url if re.search(r"/dragon-ball[^/]*-p\d+$", url) else None
+            if self.url:
+                name = self.url.rsplit("/", 1)[-1].rsplit("-p", 1)[0].replace("-", " ")
+                self.found.setdefault(self.url, {"name": name, "buyable": False})
+    def handle_data(self, data):
+        if self.url and data.strip().lower() == "buy":
+            self.found[self.url]["buyable"] = True
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.url = None
+
+def hills():
+    parser = Hills()
+    for page in range(1, 5):
+        parser.feed(get("https://www.hillscards.co.uk/trading-card-games-c78/sealed-products-c92/"
+                        f"dragon-ball-super-card-game-m58?page={page}"))
+    if not parser.found:
+        raise ValueError("no products found")
+    return parser.found
+
 def republic():
     # New listings only: the sitemap has no stock levels
     urls = re.findall(r"<loc>(.*?)</loc>", get(REPUBLIC))
@@ -74,7 +110,7 @@ def main():
     seen = json.load(open("seen.json")) if existed else {}
     done = seen.setdefault("_sites", ["firestorm"] if existed else [])
     ok = 0
-    for site in (firestorm, hart, republic, summon):
+    for site in (firestorm, hart, republic, summon, lvlup, hills):
         key = site.__name__
         try:
             found = site()
