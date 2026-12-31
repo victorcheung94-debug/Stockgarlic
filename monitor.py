@@ -26,6 +26,7 @@ REPUBLIC='https://www.tabletoprepublic.com/store-products-sitemap.xml'
 HAMMER='https://www.hammerheadtcg.co.uk/collections/dragon-ball-pre-orders'
 UK=ZoneInfo('Europe/London'); UA='PersonalStockAlert/2.0'; ROBOTS={}; LAST={}; BLOCKED={}
 STATE=Path(os.environ.get('SEEN_FILE','seen.json'))
+CYCLE_CACHE={}; LAST_SUCCESS={}
 DRY_RUN=os.environ.get('DRY_RUN','').lower()=='true'
 
 def clean(v):return ' '.join(html.unescape(str(v or '')).split())
@@ -52,6 +53,7 @@ def _read(url):
         raise
 
 def get(url):
+    if url in CYCLE_CACHE:return CYCLE_CACHE[url]
     p=urlsplit(url);origin=p.scheme+'://'+p.netloc
     if origin not in ROBOTS or time.time()-ROBOTS[origin][0]>86400:
         rp=RobotFileParser();rp.set_url(origin+'/robots.txt')
@@ -64,7 +66,7 @@ def get(url):
     if not rp.can_fetch(UA,url):raise RuntimeError('robots.txt disallows URL')
     delay=max(rp.crawl_delay(UA) or rp.crawl_delay('*') or 0,2)
     time.sleep(max(0,delay-(time.monotonic()-LAST.get(origin,0))))
-    return _read(url)
+    result=_read(url);CYCLE_CACHE[url]=result;return result
 
 def gbp(value,minor=0):
     try:
@@ -108,7 +110,7 @@ def firestorm():
     if not found:raise ValueError('no products found')
     return found
 
-def woo(url):
+def woo(url,allow_empty=False):
     found={}
     for page in range(1,11):
         try:data=json.loads(get(url+f'&page={page}'))
@@ -118,20 +120,21 @@ def woo(url):
         if not isinstance(data,list):raise ValueError('unexpected WooCommerce response')
         for p in data:
             prices=p.get('prices') or {};price=gbp(prices.get('price'),prices.get('currency_minor_unit',2)) if prices.get('currency_code')=='GBP' else None
+            if price=='0.00':price=None
             state=p.get('is_in_stock') is True and p.get('is_purchasable') is True if isinstance(p.get('is_in_stock'),bool) and isinstance(p.get('is_purchasable'),bool) else None
             # Protected store pages may still expose price; never treat them as buyable on API evidence alone.
             if not p.get('description') and not p.get('short_description') and state is True:state=None
             found[canonical(p['permalink'])]=item(p['name'],state,price)
         if len(data)<100:break
-    if not found:raise ValueError('no product results')
+    if not found and not allow_empty:raise ValueError('no product results')
     return found
 
 def hart():return woo(HART)
 def summon():return woo(SUMMON)
 
-def lvlup():
+def lvlup_collections(names):
     found={}
-    for name in ('dragon-ball-super-sealed-pre-order','dragon-ball-super-card-game-sealed'):
+    for name in names:
         for page in range(1,5):
             data=json.loads(get(f'https://lvlupgaming.co.uk/collections/{name}/products.json?limit=250&page={page}'))['products']
             for p in data:
@@ -143,6 +146,8 @@ def lvlup():
             if len(data)<250:break
     if not found:raise ValueError('no products found')
     return found
+
+def lvlup():return lvlup_collections(('dragon-ball-super-sealed-pre-order','dragon-ball-super-card-game-sealed'))
 
 class Hills(HTMLParser):
     def __init__(self):super().__init__();self.url=None;self.found={}
@@ -168,6 +173,62 @@ def republic():
     root=ET.fromstring(get(REPUBLIC));urls=[x.text for x in root.iter() if x.tag.split('}')[-1]=='loc' and x.text]
     if not urls:raise ValueError('no products in sitemap')
     return {canonical(u):item(u.rsplit('/',1)[-1].replace('-',' '),None,listing_only=True) for u in urls if re.search(r'dragon-?ball',u,re.I)}
+
+# Additions are independent baseline groups so existing items never flood alerts.
+SEALED=re.compile(r'booster|starter.deck|double.pack|premium.card|gift.collection|illustration.box|anniversary|devil.fruit|collector.s? (?:box|set)|tin.pack|limited.starter',re.I)
+FOREIGN=re.compile(r'\b(?:japanese|korean|chinese)\b',re.I)
+TCG_GROUPS=(('one-piece',re.compile(r'one[ -]?piece',re.I)),('naruto',re.compile(r'naruto',re.I)),('dragon-ball',re.compile(r'dragon[ -]?ball|fusion[ -]?world',re.I)))
+def relevant(found,group):
+    pattern=dict(TCG_GROUPS)[group]
+    result={}
+    for url,entry in found.items():
+        name=entry['name']
+        if not pattern.search(name+' '+url) or not SEALED.search(name+' '+url):continue
+        # English version of a Japanese anniversary is a legitimate English release.
+        if FOREIGN.search(name) and not re.search(r'english',name,re.I):continue
+        if group=='naruto' and re.search(r'kayou|mythos',name,re.I):continue
+        result[url]={**entry,'group':group}
+    return result
+
+HART_ONE='https://gamersathart.co.uk/wp-json/wc/store/v1/products?search=one+piece+card+game&per_page=100'
+HART_NARUTO='https://gamersathart.co.uk/wp-json/wc/store/v1/products?search=naruto+card+game&per_page=100'
+ROUTE_ONE='https://routeonecards.co.uk/wp-json/wc/store/v1/products?search=one+piece&per_page=100'
+def hart_one_piece():return relevant(woo(HART_ONE),'one-piece')
+def hart_naruto():return relevant(woo(HART_NARUTO,allow_empty=True),'naruto')
+def route_one_piece():return relevant(woo(ROUTE_ONE),'one-piece')
+def lvlup_one_piece():return relevant(lvlup_collections(('one-piece-pre-orders','one-piece-card-game-sealed')),'one-piece')
+def republic_tcg():
+    root=ET.fromstring(get(REPUBLIC))
+    urls=[x.text for x in root.iter() if x.tag.split('}')[-1]=='loc' and x.text]
+    if not urls:raise ValueError('empty sitemap')
+    found={canonical(u):item(u.rsplit('/',1)[-1].replace('-',' '),None,listing_only=True) for u in urls if '/product-page/' in u}
+    result={}
+    for group,_ in TCG_GROUPS:result.update(relevant(found,group))
+    return result
+
+class FireTCG(HTMLParser):
+    def __init__(self):super().__init__();self.url=None;self.text=[];self.found={}
+    def handle_starttag(self,t,a):
+        if t=='a':
+            url=canonical(urljoin(BASE,dict(a).get('href') or ''))
+            path=urlsplit(url).path
+            self.url=url if (urlsplit(url).hostname or '').removeprefix('www.')=='firestormgames.co.uk' and re.fullmatch(r'/[^/]+',path) and path not in ('/one-piece-boosters','/one-piece-decks') and any(p.search(path) for _,p in TCG_GROUPS) else None
+            self.text=[]
+    def handle_data(self,d):
+        if self.url:self.text.append(d)
+    def handle_endtag(self,t):
+        if t=='a' and self.url:
+            name=clean(' '.join(self.text));old=self.found.get(self.url)
+            if name and (not old or len(name)>len(old['name'])):
+                buy=status(name)
+                if buy is None and old:buy=old['buyable']
+                self.found[self.url]=item(name,buy,price_from_text(name) or (old or {}).get('price_gbp'))
+            self.url=None
+def firestorm_one_piece():
+    p=FireTCG()
+    for page in ('card-games/one-piece-card-game','one-piece-boosters','one-piece-decks','latest-and-pre-release/?show=pre-release'):
+        p.feed(get(BASE+page))
+    return relevant(p.found,'one-piece')
 
 class Page(HTMLParser):
     def __init__(self,raw):super().__init__();self.links=[];self.parts=[];self.scripts=[];self.ld=False;self.skip=False;self.buf=[];self.feed(raw)
@@ -247,6 +308,15 @@ def extra_sources():
         if r:found[u]={**r,'group':s.get('group','retail'),'max_price_gbp':s.get('max_price_gbp')}
     return found
 
+def known_cap(new):
+    name=new['name'].lower()
+    if not re.search(r'booster (?:box|display)|box.*(?:20|24) packs',name):return None
+    if re.search(r'\bcase\b',name):return None
+    if re.search(r'\b(?:fb[- ]?13|fb[- ]?14|op[- ]?19|op[- ]?20|eb[- ]?06|eb[- ]?07)\b',name):return '125.75'
+    if re.search(r'\b(?:st[- ]?02|st[- ]?03|b33)\b',name) and re.search(r'dragon|fusion|ultra',name):return '125.80'
+    if re.search(r'\bpeb[- ]?01\b',name):return '100.67'
+    return None
+
 def events(old,new):
     if new.get('draw_open') and (not old or not old.get('draw_open') or old.get('draw_deadline')!=new.get('draw_deadline')):return ['Free allocation draw']
     if old is None:return ['New listing']
@@ -300,6 +370,7 @@ def flush(state):
         if not alert['remaining']:pending.remove(alert);atomic_save(state)
 
 def main():
+    CYCLE_CACHE.clear()
     existed=STATE.exists();seen=json.loads(STATE.read_text()) if existed else {};done=seen.setdefault('_sites',['firestorm'] if existed else [])
     migrated=set(seen.setdefault('_v2_sites',[]))
     if not targets('dragon-ball') and not targets('retail') and not DRY_RUN:raise SystemExit('Configure ntfy and/or Discord before running.')
@@ -307,17 +378,26 @@ def main():
         enqueue(seen,'Test alert','Notifications are working',BASE,'dragon-ball');atomic_save(seen);flush(seen)
         if os.environ.get('TEST_ONLY','').lower()=='true':return
     flush(seen);ok=0
-    sites=[firestorm,hart,republic,summon,lvlup,hills]
+    sites=[firestorm,hart,lvlup,hart_one_piece,hart_naruto,lvlup_one_piece,firestorm_one_piece,route_one_piece,republic_tcg]
+    # Known refused endpoints excluded unless access is restored with retailer permission.
+    # Do not probe alternate URLs on a refusing host.
     if os.environ.get('ENABLE_HAMMERHEAD','').lower()=='true':sites.append(hammerhead)
     if Path(os.environ.get('EXTRA_SOURCES','extra_sources.json')).exists():sites.append(extra_sources)
     for site in sites:
         key=site.__name__
+        if key=='republic_tcg' and time.time()-LAST_SUCCESS.get(key,0)<900:continue
         try:found=site()
         except Exception as e:print(f'::warning::{key} check failed ({type(e).__name__}: {e})');continue
-        if not found:print(f'::warning::{key} returned no matching products; baseline unchanged');continue
-        ok+=1;print(key,len(found),'products')
+        if not found:
+            if key in ('hart_naruto','firestorm_one_piece'):
+                print(key,'0 products (valid empty catalogue)');ok+=1
+                if key not in done:done.append(key)
+                migrated.add(key);seen['_v2_sites']=sorted(migrated);atomic_save(seen)
+            else:print(f'::warning::{key} returned no matching products; baseline unchanged')
+            continue
+        ok+=1;LAST_SUCCESS[key]=time.time();print(key,len(found),'products')
         for url,new in found.items():
-            old=seen.get(url);group=new.get('group','dragon-ball');cap=new.get('max_price_gbp');price=new.get('price_gbp')
+            old=seen.get(url);group=new.get('group','dragon-ball');cap=new.get('max_price_gbp') or known_cap(new);price=new.get('price_gbp')
             reasons=events(old,new) if key in done else []
             # Expanded parsers now find unavailable listings the old tracker never captured.
             # Quietly baseline unknown listings on the first upgraded scan, but retain true status transitions.
@@ -327,7 +407,8 @@ def main():
             if new.get('buyable') is None and old and old.get('buyable') is not None:state_item={**new,'buyable':old['buyable']}
             else:state_item=new
             for reason in reasons:
-                if cap is not None and (price is None or Decimal(price)>Decimal(str(cap))):continue
+                if cap is not None and price is not None and (Decimal(price)<=0 or Decimal(price)>Decimal(str(cap))):continue
+                if new.get('max_price_gbp') is not None and (price is None or new.get('buyable') is not True):continue
                 amount=f'£{price} · ' if price is not None else 'Price unverified · '
                 availability='Buyable' if new.get('buyable') is True else 'Listing only / unavailable or unknown'
                 if new.get('draw_open'):availability='Free entry, not open stock. Closes '+dt.datetime.fromisoformat(new['draw_deadline']).strftime('%d %b %H:%M %Z')

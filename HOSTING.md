@@ -17,3 +17,14 @@ This package extends your existing Stockgarlic v2 scraper. It removes GitHub's s
 Northflank plan availability/cost and account provisioning must be verified in your own dashboard. This package is prepared for deployment, not deployed; the hosted Docker build, private Postgres connection and end-to-end delivery have not been verified. The existing ntfy test was confirmed by Victor on GitHub. The worker catches all-sources failure and preserves state, reads public data only, observes robots rules, and cools down a blocked host for at least 30 minutes (honours numeric Retry-After). It never bypasses protected access, purchase limits or queues. Review retailer terms before sustained monitoring; repeated 403 means stop and use an approved source. No guarantee of exact timing or available checkout stock.
 
 Live one-cycle dry run on 31 December 2026: 50.3 seconds for the configured sources; Firestorm 63, Gamers@Hart 14, LVLUP 101, Hammerhead 1 (correct ST02 draw). Game Summon and Hills returned 403; Tabletop Republic had no matching listings. This is a single cloud test, not a Northflank performance benchmark. All 11 offline tests pass.
+
+## Coverage update (31 December 2026)
+The Northflank worker now also checks One Piece at Gamers@Hart, LVLUP,
+Firestorm and Route One Cards. Gamers@Hart's Naruto Card Game catalogue
+search can be empty until a product appears; the empty result is a valid
+baseline, not a failure. Tabletop Republic's public sitemap now includes
+One Piece sealed products, and is checked every 15 minutes for new product
+URLs (listing-only, no stock assertion). GameSummon and Hills Cards
+are excluded from the hosted worker because of repeated access refusals.
+Their legacy GitHub workflow is unchanged. No credentials, proxy rotation,
+automated ordering or paid hosting resources are used.
